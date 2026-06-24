@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Cryptanalysis — SecureChat{% endblock %}
+{% block content %}
+<style>
+.analysis-grid { display:grid; grid-template-columns:1fr 1fr; gap:1.2rem; margin-top:1.5rem; }
+.cipher-card {
+  border-radius:14px; padding:1.4rem; border:1px solid;
+}
+.cipher-des { background:rgba(255,68,102,0.05); border-color:rgba(255,68,102,0.3); }
+.cipher-aes { background:rgba(0,255,136,0.04); border-color:rgba(0,255,136,0.25); }
+.cipher-name {
+  font-size:1.4rem; font-weight:800; margin-bottom:.3rem;
+}
+.des-name { color:var(--red); }
+.aes-name { color:var(--green); }
+.cipher-sub { font-size:0.78rem; color:var(--muted); margin-bottom:1rem; }
+
+.spec-row {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:5px 0; border-bottom:1px solid var(--border); font-size:0.82rem;
+}
+.spec-row:last-child { border:none; }
+.spec-label { color:var(--muted); }
+.spec-val { font-family:var(--mono); font-weight:600; }
+
+.ct-box {
+  margin-top:1rem; padding:.8rem;
+  background:#060a10; border-radius:9px; font-family:var(--mono);
+  font-size:0.72rem; word-break:break-all; line-height:1.6;
+  min-height:60px; border:1px solid var(--border);
+}
+
+.attack-list {
+  margin-top:.8rem; display:flex; flex-direction:column; gap:.4rem;
+}
+.attack-tag {
+  padding:4px 10px; border-radius:6px;
+  font-size:0.72rem; font-family:var(--mono); font-weight:600;
+  background:rgba(255,68,102,0.1); color:var(--red);
+  border:1px solid rgba(255,68,102,0.25); display:inline-block;
+  margin-right:.3rem; margin-bottom:.3rem;
+}
+.defend-tag {
+  padding:4px 10px; border-radius:6px;
+  font-size:0.72rem; font-family:var(--mono); font-weight:600;
+  background:rgba(0,255,136,0.08); color:var(--green);
+  border:1px solid rgba(0,255,136,0.2); display:inline-block;
+  margin-right:.3rem; margin-bottom:.3rem;
+}
+
+.strength-bar {
+  height:8px; border-radius:4px; margin-top:.4rem;
+  overflow:hidden; background:var(--surface2);
+}
+.bar-fill { height:100%; border-radius:4px; transition:width 1s ease; }
+
+.hash-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:.8rem; margin-top:1rem; }
+.hash-item {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:10px; padding:.9rem;
+}
+.hash-name { font-size:0.82rem; font-weight:700; margin-bottom:.3rem; font-family:var(--mono); }
+.hash-val  { font-size:0.68rem; font-family:var(--mono); word-break:break-all; line-height:1.5; margin-bottom:.4rem; color:var(--yellow); }
+.comparison-chart { margin-top:1.5rem; }
+.chart-row {
+  display:flex; align-items:center; gap:.8rem;
+  margin-bottom:.7rem;
+}
+.chart-label { width:80px; font-size:0.78rem; font-family:var(--mono); color:var(--muted); text-align:right; }
+.chart-bar-wrap { flex:1; background:var(--surface2); border-radius:4px; height:22px; overflow:hidden; position:relative; }
+.chart-bar { height:100%; border-radius:4px; display:flex; align-items:center; padding-left:.5rem; font-size:0.7rem; font-weight:700; transition:width 1s ease; }
+.chart-info { width:180px; font-size:0.72rem; font-family:var(--mono); }
+</style>
+
+<div class="page-hdr">
+  <h1>🔬 Cryptanalysis: DES vs AES</h1>
+  <p>Understand why DES was replaced — and why AES-256 is the modern standard</p>
+</div>
+
+<div class="card">
+  <div class="card-title">🧪 Enter Plaintext to Analyze</div>
+  <div style="display:flex; gap:.8rem; align-items:flex-end;">
+    <div class="form-group" style="flex:1; margin:0;">
+      <label>Plaintext Message</label>
+      <input type="text" id="analysisText" value="Confidential: Account 9876 - Balance ₹1,0,000" style="font-family:var(--mono);">
+    </div>
+    <button class="btn btn-cyan" onclick="runAnalysis()" id="analyzeBtn">⚡ Analyze</button>
+  </div>
+</div>
+
+<div class="analysis-grid" id="cipherResults" style="display:none;">
+  <div class="cipher-card cipher-des">
+    <div class="cipher-name des-name">DES</div>
+    <div class="cipher-sub">Data Encryption Standard — BROKEN (1977–2001)</div>
+    <div class="spec-row"><span class="spec-label">Key Size</span><span class="spec-val" style="color:var(--red)">56-bit</span></div>
+    <div class="spec-row"><span class="spec-label">Block Size</span><span class="spec-val">64-bit</span></div>
+    <div class="spec-row"><span class="spec-label">Crack Time</span><span class="spec-val" style="color:var(--red)" id="des-crack">&lt; 24 hours</span></div>
+    <div class="spec-row"><span class="spec-label">Status</span><span class="spec-val"><span class="badge badge-red">BROKEN</span></span></div>
+    <div class="spec-row"><span class="spec-label">Broken In</span><span class="spec-val">1997 (EFF DES Cracker)</span></div>
+    <div style="margin-top:.8rem; font-size:0.75rem; color:var(--muted);">Known Attacks:</div>
+    <div class="attack-list">
+      <span class="attack-tag">Brute Force</span>
+      <span class="attack-tag">Differential Cryptanalysis</span>
+      <span class="attack-tag">Linear Cryptanalysis</span>
+      <span class="attack-tag">MITM Attack</span>
+    </div>
+    <div style="margin-top:.8rem; font-size:0.75rem; color:var(--muted);">Security Level:</div>
+    <div class="strength-bar"><div class="bar-fill" id="des-bar" style="width:8%; background:var(--red);"></div></div>
+    <div style="font-size:0.72rem; color:var(--red); margin-top:.3rem; font-family:var(--mono);">8% — Critically Weak</div>
+    <div style="margin-top:.8rem; font-size:0.75rem; color:var(--muted);">Ciphertext (Base64):</div>
+    <div class="ct-box" id="des-ct" style="color:var(--red);">...</div>
+  </div>
+
+  <div class="cipher-card cipher-aes">
+    <div class="cipher-name aes-name">AES-256</div>
+    <div class="cipher-sub">Advanced Encryption Standard — SECURE (2001–present)</div>
+    <div class="spec-row"><span class="spec-label">Key Size</span><span class="spec-val" style="color:var(--green)">256-bit</span></div>
+    <div class="spec-row"><span class="spec-label">Block Size</span><span class="spec-val">128-bit</span></div>
+    <div class="spec-row"><span class="spec-label">Crack Time</span><span class="spec-val" style="color:var(--green)" id="aes-crack">3.31 × 10⁵⁶ years</span></div>
+    <div class="spec-row"><span class="spec-label">Status</span><span class="spec-val"><span class="badge badge-green">SECURE</span></span></div>
+    <div class="spec-row"><span class="spec-label">Standard</span><span class="spec-val">NIST FIPS 197</span></div>
+    <div style="margin-top:.8rem; font-size:0.75rem; color:var(--muted);">Used In:</div>
+    <div class="attack-list">
+      <span class="defend-tag">TLS 1.3 / HTTPS</span>
+      <span class="defend-tag">WhatsApp E2E</span>
+      <span class="defend-tag">Signal Protocol</span>
+      <span class="defend-tag">OpenSSL</span>
+      <span class="defend-tag">Bitcoin Wallets</span>
+      <span class="defend-tag">US Gov (NSA)</span>
+    </div>
+    <div style="margin-top:.8rem; font-size:0.75rem; color:var(--muted);">Security Level:</div>
+    <div class="strength-bar"><div class="bar-fill" id="aes-bar" style="width:99%; background:var(--green);"></div></div>
+    <div style="font-size:0.72rem; color:var(--green); margin-top:.3rem; font-family:var(--mono);">99% — Unbreakable with current technology</div>
+    <div style="margin-top:.8rem; font-size:0.75rem; color:var(--muted);">Ciphertext (Base64):</div>
+    <div class="ct-box" id="aes-ct" style="color:var(--green);">...</div>
+  </div>
+</div>
+
+<div class="card comparison-chart" id="chartSection" style="display:none; margin-top:1.2rem;">
+  <div class="card-title">📊 Key Strength Comparison</div>
+  <div class="chart-row">
+    <div class="chart-label">DES 56-bit</div>
+    <div class="chart-bar-wrap">
+      <div class="chart-bar" style="width:6%; background:var(--red);">2⁵⁶</div>
+    </div>
+    <div class="chart-info" style="color:var(--red);">7.2 × 10¹⁶ combinations — crackable</div>
+  </div>
+  <div class="chart-row">
+    <div class="chart-label">3DES 112-bit</div>
+    <div class="chart-bar-wrap">
+      <div class="chart-bar" style="width:22%; background:var(--yellow);">2¹¹²</div>
+    </div>
+    <div class="chart-info" style="color:var(--yellow);">~52 years — deprecated 2023</div>
+  </div>
+  <div class="chart-row">
+    <div class="chart-label">AES-128</div>
+    <div class="chart-bar-wrap">
+      <div class="chart-bar" style="width:65%; background:#00b8ff;">2¹²⁸</div>
+    </div>
+    <div class="chart-info" style="color:#00b8ff;">10²⁰ years — very secure</div>
+  </div>
+  <div class="chart-row">
+    <div class="chart-label">AES-256</div>
+    <div class="chart-bar-wrap">
+      <div class="chart-bar" style="width:99%; background:var(--green);">2²⁵⁶</div>
+    </div>
+    <div class="chart-info" style="color:var(--green);">3.31×10⁵⁶ yrs — quantum-resistant</div>
+  </div>
+</div>
+
+ 
+
+<script>
+// Custom helper function to handle asynchronous communication to Flask routes
+async function apiPost(url, payload) {
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) throw new Error(`HTTP network error! Status: ${response.status}`);
+    return await response.json();
+  } catch (error) {
+    console.error("API call failed on endpoint:", url, error);
+    return null;
+  }
+}
+
+async function runAnalysis() {
+  const text = document.getElementById('analysisText').value;
+  const btn  = document.getElementById('analyzeBtn');
+  btn.innerHTML = '<div class="spinner"></div> Analyzing...';
+  btn.disabled = true;
+  
+  const data = await apiPost('/api/des_vs_aes', { text });
+  if (data && data.des && data.aes) {
+    document.getElementById('des-ct').textContent = data.des.ciphertext;
+    document.getElementById('aes-ct').textContent = data.aes.ciphertext;
+    document.getElementById('cipherResults').style.display = 'grid';
+    document.getElementById('chartSection').style.display = 'block';
+  }
+  
+  btn.innerHTML = '⚡ Analyze';
+  btn.disabled = false;
+}
+
+
+
+// Auto-run cryptographic processing on window layout mount
+window.onload = () => { 
+  runAnalysis(); 
+  runHash(); 
+};
+</script>
+{% endblock %}

@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Cryptanalysis Lab — SecureChat{% endblock %}
+{% block content %}
+
+<style>
+  :root {
+    --bg-main: #020617;
+    --panel-bg: rgba(15, 23, 42, 0.7);
+    --accent-blue: #38bdf8;
+    --accent-purple: #8b5cf6;
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+  }
+
+  .lab-layout {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 2rem;
+    margin-top: 2rem;
+    max-width: 1200px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .glass-card {
+    background: var(--panel-bg);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    padding: 1.5rem;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+  }
+
+  h3 { color: var(--text-main); font-size: 1.1rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 8px; }
+
+  .method-btn {
+    width: 100%;
+    text-align: left;
+    padding: 14px 20px;
+    margin-bottom: 0.75rem;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-muted);
+    font-weight: 500;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: pointer;
+  }
+
+  .method-btn:hover {
+    background: rgba(56, 189, 248, 0.1);
+    border-color: var(--accent-blue);
+    color: var(--text-main);
+    transform: translateX(5px);
+  }
+
+  .terminal-card {
+    background: #000;
+    border-radius: 20px;
+    padding: 1.5rem;
+    height: 550px;
+    overflow-y: auto;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    border: 1px solid rgba(56, 189, 248, 0.2);
+  }
+
+  textarea#crackInput {
+    background: #0b1220;
+    color: var(--accent-blue);
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    padding: 1rem;
+    width: 100%;
+    resize: none;
+    font-family: inherit;
+  }
+
+  .log-line { color: var(--text-muted); margin-bottom: 0.5rem; border-left: 2px solid transparent; padding-left: 10px; }
+  .match { color: #34d399; border-left-color: #34d399; background: rgba(52, 211, 153, 0.05); }
+</style>
+
+<div class="lab-layout">
+  <div class="glass-card">
+    <h3>🎯 Target Ciphertext</h3>
+    <textarea id="crackInput" rows="4">BPM YCQKS JZWEV NWF RCUXA WDMZ BPM TIHG LWO</textarea>
+
+    <div style="margin-top: 2rem;">
+      <h3>⚡ Cryptanalysis Engine</h3>
+      <button class="method-btn" onclick="runBruteForce()">1. Brute Force Attack</button>
+      <button class="method-btn" onclick="runFrequencyAnalysis()">2. Frequency Analysis</button>
+      <button class="method-btn" onclick="toggleKpaUI()">3. Known Plaintext Attack</button>
+    </div>
+
+    <div id="kpaFields" style="display: none; margin-top: 1rem; border-top: 1px solid #1e293b; pt: 1rem;">
+      <input type="text" id="knownPlain" placeholder="Known fragment (e.g., THE)" style="width: 100%; padding: 12px; margin-top: 1rem; border-radius: 8px; background: #0b1220; border: 1px solid #334155; color: white;">
+      <button onclick="runKnownPlaintext()" style="width:100%; margin-top:10px; padding:12px; border-radius:8px; border:none; background:var(--accent-purple); color:white; font-weight:bold; cursor:pointer;">Execute</button>
+    </div>
+  </div>
+
+  <div class="terminal-card" id="logConsole">
+    <div style="color: #475569; text-align: center; margin-top: 200px;">
+      <p style="font-size: 2rem;">_</p>
+      Ready to analyze. Select a method to begin.
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const logConsole = document.getElementById('logConsole');
+
+  // Unified Shift Logic
+  function shiftText(text, shift, reverse = true) {
+    return text.split('').map(c => {
+      const code = c.charCodeAt(0);
+      if (code >= 65 && code <= 90) {
+        const offset = reverse ? (code - 65 - shift + 26) : (code - 65 + shift);
+        return String.fromCharCode((offset % 26) + 65);
+      }
+      return c;
+    }).join('');
+  }
+
+  function runBruteForce() {
+    logConsole.innerHTML = '<span class="badge" style="background:#06b6d4;">BRUTE FORCE</span><br><br>';
+    const ct = document.getElementById('crackInput').value.toUpperCase();
+    for (let s = 1; s <= 25; s++) {
+      let res = shiftText(ct, s);
+      let isMatch = (res.includes("THE") || res.includes("QUICK"));
+      logConsole.innerHTML += `<div class="log-line ${isMatch ? 'match' : ''}">Shift ${s}: ${res}</div>`;
+    }
+  }
+  function runFrequencyAnalysis() {
+    logConsole.innerHTML = '<span class="badge" style="background:#10b981;">FREQ ANALYSIS</span><br><br>';
+    const ct = document.getElementById('crackInput').value.toUpperCase();
+    const rawChars = ct.replace(/[^A-Z]/g, "");
+    
+    let counts = {};
+    rawChars.split('').forEach(c => counts[c] = (counts[c] || 0) + 1);
+    
+    // Sort by frequency descending
+    let sorted = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+    
+    let found = false;
+    logConsole.innerHTML += `<div class="log-line">Analyzing candidates...</div>`;
+
+    // Test top 3 candidates as potential 'E'
+    for (let i = 0; i < Math.min(sorted.length, 3); i++) {
+        let char = sorted[i];
+        let shift = (char.charCodeAt(0) - 69 + 26) % 26; // 'E' is 69
+        let res = shiftText(ct, shift);
+        
+        // Simple heuristic: does the result contain common words?
+        let isMatch = res.includes("THE") || res.includes("AND") || res.includes("TO");
+        
+        logConsole.innerHTML += `<div class="log-line">Trying '${char}' as E (Shift ${shift}): ${res.substring(0, 30)}...</div>`;
+        
+        if (isMatch) {
+            logConsole.innerHTML += `<div class="log-line match">[SUCCESS] Match found via '${char}':</div><div class="log-line">${res}</div>`;
+            found = true;
+            break;
+        }
+    }
+    
+    if (!found) {
+        logConsole.innerHTML += `<div class="log-line" style="color:#ef4444;">[WARN] No statistically significant match found. Try Brute Force.</div>`;
+    }
+}
+
+
+  function toggleKpaUI() { document.getElementById('kpaFields').style.display = 'block'; }
+
+  function runKnownPlaintext() {
+    const ct = document.getElementById('crackInput').value.toUpperCase();
+    const kp = document.getElementById('knownPlain').value.toUpperCase();
+    const shift = (ct.charCodeAt(0) - kp.charCodeAt(0) + 26) % 26;
+    
+    // Validate: Does this shift produce the kp at index 0?
+    if (shiftText(ct.substring(0, kp.length), shift) === kp) {
+      logConsole.innerHTML = `<div class="log-line match">[SUCCESS] Shift ${shift} confirmed.</div><br><div class="log-line">${shiftText(ct, shift)}</div>`;
+    } else {
+      logConsole.innerHTML = `<div class="log-line" style="color:#ef4444;">[ERROR] No valid shift found for fragment "${kp}".</div>`;
+    }
+  }
+</script>
+{% endblock %}

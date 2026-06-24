@@ -1,0 +1,345 @@
+
+l
+{% extends "base.html" %}
+{% block title %}MITM Demo — SecureChat{% endblock %}
+{% block content %}
+<style>
+/* MITM Unique Dashboard Styles */
+.mitm-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.mitm-card {
+  background: var(--surface, #0b0f19);
+  border: 1px solid var(--border, #1e293b);
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+
+.card-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #f8fafc;
+  margin-top: 0;
+  margin-bottom: 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Network Topology Diagram Visuals */
+.network-scenario {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2rem;
+  padding: 2rem 1rem;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+  border: 1px solid #1e293b;
+  margin-bottom: 0.5rem;
+}
+
+.node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100px;
+  padding: 1rem 0.5rem;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid #334155;
+  text-align: center;
+}
+
+.node.sender { border-color: rgba(0, 229, 255, 0.4); }
+.node.receiver { border-color: rgba(16, 185, 129, 0.4); }
+.node.attacker { border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.02); }
+
+.node-icon { font-size: 2rem; margin-bottom: 0.25rem; }
+.node-name { font-weight: bold; font-size: 0.9rem; }
+.node-role { font-size: 0.72rem; color: #64748b; margin-top: 2px; }
+
+.network-arrow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #334155;
+  font-family: monospace;
+  font-size: 0.8rem;
+}
+
+/* Interactive Controls */
+.input-field-matrix {
+  width: 100%;
+  padding: 0.85rem;
+  background: #060a10;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  color: #fff;
+  font-family: monospace;
+  font-size: 0.95rem;
+  margin-bottom: 1.2rem;
+}
+
+.btn-grid {
+  display: flex;
+  gap: 1rem;
+}
+
+.action-btn {
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  font-weight: bold;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: opacity 0.2s;
+}
+
+.action-btn:hover { opacity: 0.9; }
+.btn-red { background: #ef4444; color: #fff; }
+.btn-green { background: #10b981; color: #000; }
+
+/* Captures Grid Output */
+.analysis-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.terminal-box {
+  background: #040711;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 1rem;
+  min-height: 120px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.terminal-title {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-bottom: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.terminal-content {
+  font-family: monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #64748b;
+  white-space: pre-wrap;
+}
+</style>
+
+<h2 style="color: #fff; margin-bottom: 0.25rem;">⚠️ Man-in-the-Middle (MITM) Attack Demo</h2>
+<p style="color: #64748b; margin-top: 0; margin-bottom: 1.5rem;">See what an attacker can intercept — with and without encryption.</p>
+
+<div class="mitm-container">
+
+  <div class="mitm-card">
+    <div class="card-title">📡 Network Scenario</div>
+    
+    <div class="network-scenario">
+      <div class="node sender">
+        <div class="node-icon">👩‍💻</div>
+        <div class="node-name" style="color: #00e5ff;">Alice</div>
+        <div class="node-role">Sender</div>
+      </div>
+      
+      <div class="network-arrow">
+        <span>➔ ➔ ➔</span>
+        <span style="font-size: 0.7rem; color: #475569; margin-top:4px;">Packet</span>
+      </div>
+
+      <div class="node attacker">
+        <div class="node-icon">😈</div>
+        <div class="node-name" style="color: #ef4444;">Attacker</div>
+        <div class="node-role">Intercepting</div>
+      </div>
+
+      <div class="network-arrow">
+        <span>➔ ➔ ➔</span>
+        <span style="font-size: 0.7rem; color: #475569; margin-top:4px;">Forwarded</span>
+      </div>
+
+      <div class="node receiver">
+        <div class="node-icon">👨‍💻</div>
+        <div class="node-name" style="color: #10b981;">Bob</div>
+        <div class="node-role">Receiver</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mitm-card">
+    <div class="card-title">🎯 Simulate Attack</div>
+    
+    <label style="color: #64748b; font-size: 0.75rem; text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 0.5rem;">Message To Send</label>
+    <input type="text" id="mitmPlaintextInput" class="input-field-matrix" value="Transfer ₹50,000 to account 9876543210">
+
+    <div class="btn-grid">
+      <button class="action-btn btn-red" onclick="runMitmSimulation(false)">😈 Attack: No Encryption</button>
+      <button class="action-btn btn-green" onclick="runMitmSimulation(true)">🔒 With AES-256 Encryption</button>
+    </div>
+  </div>
+
+  <div class="mitm-card">
+    <div class="card-title">🕵️‍♂️ Intercepted Packet Stream Analysis</div>
+    
+    <div class="analysis-grid">
+      <div>
+        <div class="terminal-box">
+          <div class="terminal-title">📦 Raw Network Wire Packet Capture</div>
+          <div class="terminal-content" id="wireCaptureContent" style="color: #94a3b8;">Awaiting transmission trigger execution...</div>
+        </div>
+      </div>
+      
+      <div>
+        <div class="terminal-box">
+          <div class="terminal-title">😈 Attacker's Intercept Dashboard View</div>
+          <div class="terminal-content" id="attackerDashboardContent">Awaiting intercept capture...</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top: 1rem;">
+      <div class="terminal-box" style="max-height: none;">
+        <div class="terminal-title">🔒 Recipient Decryption Matrix Pipeline (Bob)</div>
+        <div class="terminal-content" id="recipientPipelineContent" style="color: #94a3b8;">Awaiting terminal connection...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Simple character array shift logic for structural demonstration variations (+3 steps)
+function evaluateCaesarShift(text, shift = 3) {
+  return text.split('').map(char => {
+    const code = char.charCodeAt(0);
+    if (code >= 65 && code <= 90) return String.fromCharCode(((code - 65 + shift) % 26) + 65);
+    if (code >= 97 && code <= 122) return String.fromCharCode(((code - 97 + shift) % 26) + 97);
+    return char;
+  }).join('');
+}
+
+function runMitmSimulation(useEncryption) {
+    const inputMsg = document.getElementById('mitmPlaintextInput').value.trim();
+
+    if (!inputMsg) {
+        alert("Please enter a message.");
+        return;
+    }
+
+    const wireLog = document.getElementById('wireCaptureContent');
+    const attackerLog = document.getElementById('attackerDashboardContent');
+    const recipientLog = document.getElementById('recipientPipelineContent');
+
+    // Caesar cipher demo text
+    const caesarString = typeof evaluateCaesarShift === 'function'
+        ? evaluateCaesarShift(inputMsg, 3)
+        : "Function not loaded";
+
+    if (!useEncryption) {
+
+        wireLog.innerHTML =
+`<span style="color:#f43f5e;">[RAW PACKET] IN-TRANSIT:</span>
+Payload: "${inputMsg}"
+Protocol: HTTP/Plaintext
+Routing Headers: Alice → Bob`;
+
+        wireLog.style.color = "#f43f5e";
+
+        attackerLog.innerHTML =
+`<span style="color:#ef4444;font-weight:bold;">[CRITICAL INTERCEPT]</span>
+
+Cleartext Data Sniffed:
+"${inputMsg}"
+
+⚠️ Attacker can read the entire message instantly.`;
+
+        recipientLog.innerHTML =
+`<span style="color:#10b981;">[RECEIVE SUCCESS]</span>
+
+Bob received:
+"${inputMsg}"`;
+
+    } else {
+
+        const randomHexKey = Array.from(
+            { length: 32 },
+            () => Math.floor(Math.random() * 16).toString(16)
+        ).join('');
+
+        const mockIv = Array.from(
+            { length: 16 },
+            () => Math.floor(Math.random() * 16).toString(16)
+        ).join('');
+
+        // Unicode-safe encrypted-looking string
+        const fakeCipher =
+            Array.from(inputMsg + randomHexKey)
+                .map(ch => ch.charCodeAt(0).toString(16))
+                .join('')
+                .substring(0, 40) + "...";
+
+        wireLog.innerHTML =
+`<span style="color:#38bdf8;">[ENCRYPTED PACKET FRAME]</span>
+
+Ciphertext:
+${fakeCipher}
+
+IV Parameter:
+${mockIv}
+
+Encryption:
+AES-256-CBC`;
+
+        wireLog.style.color = "#38bdf8";
+
+        attackerLog.innerHTML =
+`<span style="color:#64748b;">[INTERCEPTED DATA STREAM]</span>
+
+Captured Ciphertext:
+${fakeCipher}
+
+<span style="color:#ef4444;font-weight:bold;">
+[ANALYSIS FAILURE]
+</span>
+
+Message content is unreadable without the secret key.`;
+
+        recipientLog.innerHTML =
+`<span style="color:#10b981;font-weight:bold;">
+[DECRYPTION PIPELINE ACTIVE]
+</span>
+
+1. Initialization Vector Extracted:
+${mockIv}
+
+2. Secret AES Session Key Applied
+
+3. Caesar Diagnostic Check:
+${caesarString}
+
+4. Plaintext Restored:
+
+<span style="color:#ffffff;font-weight:bold;">
+"${inputMsg}"
+</span>`;
+    }
+}
+</script>
+{% endblock %}
+

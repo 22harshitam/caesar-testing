@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Register — SecureChat{% endblock %}
+{% block content %}
+<style>
+.auth-wrap {
+  min-height:calc(100vh - 58px);
+  display:flex; align-items:center; justify-content:center;
+  padding:2rem; margin:-1.5rem;
+}
+.auth-box {
+  width:100%; max-width:440px;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:18px; padding:2.5rem; position:relative; overflow:hidden;
+}
+.auth-box::before {
+  content:'';
+  position:absolute; top:-80px; left:-80px;
+  width:200px; height:200px; border-radius:50%;
+  background:radial-gradient(circle, rgba(168,85,247,0.08) 0%, transparent 70%);
+  pointer-events:none;
+}
+.auth-icon {
+  width:60px; height:60px; border-radius:14px;
+  background:rgba(168,85,247,0.1); border:1px solid rgba(168,85,247,0.25);
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.8rem; margin:0 auto 1.4rem;
+}
+.auth-title { text-align:center; font-size:1.6rem; font-weight:800; margin-bottom:.3rem; }
+.auth-sub   { text-align:center; color:var(--muted); font-size:0.83rem; margin-bottom:2rem; }
+.auth-switch { text-align:center; margin-top:1.2rem; font-size:0.85rem; color:var(--muted); }
+.auth-switch a { color:var(--cyan); text-decoration:none; font-weight:700; }
+
+.keygen-note {
+  margin-top:1rem; padding:.8rem;
+  background:var(--surface2); border:1px solid rgba(168,85,247,0.25);
+  border-radius:9px; font-size:0.78rem; color:var(--muted); line-height:1.6;
+}
+.keygen-note strong { color:var(--purple); }
+</style>
+
+<div class="auth-wrap">
+  <div class="auth-box">
+    <div class="auth-icon">🔑</div>
+    <div class="auth-title">Create Account</div>
+    <div class="auth-sub">A unique RSA-2048 key pair is generated just for you</div>
+
+    {% if error %}<div class="alert alert-error">⚠️ {{ error }}</div>{% endif %}
+
+    <form method="POST">
+      <div class="form-group">
+        <label>Choose Username</label>
+        <input type="text" name="username" placeholder="e.g. Charlie" required autofocus>
+      </div>
+      <div class="form-group">
+        <label>Choose Password</label>
+        <input type="password" name="password" placeholder="Min 4 characters" required>
+      </div>
+      <button type="submit" class="btn btn-purple" style="width:100%; margin-top:.3rem;">
+        🔑 Register & Generate Keys
+      </button>
+    </form>
+
+    <div class="keygen-note">
+      ✨ On registration, the server will:<br>
+      &nbsp;1. Hash your password with <strong>SHA-256</strong><br>
+      &nbsp;2. Generate your <strong>RSA-2048 public/private key pair</strong><br>
+      &nbsp;3. Anyone can send you encrypted messages using your public key<br>
+      &nbsp;4. Only you can decrypt them with your private key
+    </div>
+
+    <div class="auth-switch">
+      Already registered? <a href="/login">Sign in</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

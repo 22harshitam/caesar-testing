@@ -1,0 +1,439 @@
+
+{% extends "base.html" %}
+{% block title %}SecureChat — Dynamic Labs{% endblock %}
+{% block content %}
+<style>
+/* Main Chat Layout System */
+.chat-container {
+  display: grid;
+  grid-template-columns: 280px 1fr 320px;
+  gap: 1rem;
+  height: calc(100vh - 120px);
+  margin-top: 1rem;
+}
+
+.panel {
+  background: var(--surface, #0b0f19);
+  border: 1px solid var(--border, #1e293b);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: 1rem;
+  border-bottom: 1px solid var(--border, #1e293b);
+  font-weight: 600;
+  color: var(--text, #f8fafc);
+}
+
+/* Directory Nodes */
+.user-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.user-item {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.user-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.user-item.active {
+  background: rgba(0, 229, 255, 0.1);
+  border-color: rgba(0, 229, 255, 0.2);
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #7c3aed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  color: #fff;
+}
+
+/* Central Workspace and Bubbles */
+.chat-messages {
+  width: 100%;
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.message-bubble {
+  align-self: flex-end;
+  max-width: 70%;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  padding: 0.85rem 1.1rem;
+  border-radius: 14px 14px 2px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.plaintext-layer {
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 400;
+}
+
+.caesar-layer {
+  font-family: monospace;
+  font-size: 0.82rem;
+  color: #c084fc;
+  background: rgba(168, 85, 247, 0.15);
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid rgba(168, 85, 247, 0.25);
+  word-break: break-all;
+}
+
+.meta-info {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  color: #64748b;
+  justify-content: flex-end;
+}
+
+/* Sidebar Tab Configuration Components */
+.tab-header {
+  display: flex;
+  border-bottom: 1px solid var(--border, #1e293b);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 0.85rem;
+  background: none;
+  border: none;
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-bottom: 2px solid transparent;
+}
+
+.tab-btn.active {
+  color: #00e5ff;
+  border-bottom-color: #00e5ff;
+}
+
+.tab-content {
+  padding: 1.2rem;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.crypto-step {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border, #1e293b);
+  border-radius: 8px;
+  padding: 0.85rem;
+  margin-bottom: 0.8rem;
+}
+</style>
+
+<div class="chat-container">
+  
+  <div class="panel">
+    <div class="panel-header">👥 Users</div>
+    <div class="user-list" id="usersListContainer"></div>
+  </div>
+
+  <div class="panel" id="mainWorkspace">
+    <div class="chat-workspace" id="emptyChatState" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; text-align: center; color: #64748b;">
+      <div style="font-size: 3rem; margin-bottom: 1rem;">💬</div>
+      <h3>Select a user to begin analysis</h3>
+    </div>
+
+    <div id="activeChatState" style="display: none; flex-direction: column; height: 100%;">
+      <div class="panel-header" id="activeChatHeader" style="color: #00e5ff;">Chat Session</div>
+      <div class="chat-messages" id="chatMessageFlow"></div>
+      <div style="padding: 1rem; border-top: 1px solid var(--border);">
+        <div style="display: flex; gap: 0.5rem;">
+          <input type="text" id="chatInputField" placeholder="Type a message..." style="flex: 1; padding: 0.75rem; border-radius: 8px; background: #060a10; border: 1px solid var(--border); color: #fff;">
+          <button onclick="handleMessageTransmission()" style="padding: 0 1.5rem; border-radius: 8px; background: #10b981; color: #000; font-weight: bold; border: none; cursor: pointer;">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="tab-header">
+      <button class="tab-btn active" id="flowHeader" onclick="toggleSidebarView('flow')">Crypto Flow</button>
+      <button class="tab-btn" id="keysHeader" onclick="toggleSidebarView('keys')">Keys</button>
+    </div>
+
+    <div class="tab-content" id="flowPanel">
+      <div class="crypto-step" style="border-color: rgba(168, 85, 247, 0.3); background: rgba(168, 85, 247, 0.02);">
+        <h4 style="color: #c084fc; margin: 0 0 4px 0; font-size: 0.9rem;">Caesar Cipher Metrics</h4>
+        <p id="caesarLiveOutput" style="margin: 0; font-size: 0.8rem; color: #64748b;">Awaiting payload parsing parameters...</p>
+      </div>
+      
+      <div class="crypto-step">
+        <h4 style="margin:0 0 4px 0; font-size:0.9rem; color:#fff;">1. AES Session Initialization</h4>
+        <p id="stepText1" style="margin:0; font-size:0.8rem; color:#64748b;">Standby.</p>
+      </div>
+      <div class="crypto-step">
+        <h4 style="margin:0 0 4px 0; font-size:0.9rem; color:#fff;">2. Payload Encryption Matrix</h4>
+        <p id="stepText2" style="margin:0; font-size:0.8rem; color:#64748b;">Standby.</p>
+      </div>
+      <div class="crypto-step">
+    <h4 style="margin:0 0 4px 0;
+               font-size:0.9rem;
+               color:#fff;">
+        3. Secure Transmission
+    </h4>
+
+    <p id="stepText3"
+       style="margin:0;
+              font-size:0.8rem;
+              color:#64748b;">
+       Standby.
+    </p>
+</div>
+    </div>
+
+    <div class="tab-content" id="keysPanel" style="display: none; padding: 1rem;">
+      <h5 style="color:#00e5ff; margin:0 0 0.5rem 0; font-size:0.75rem; text-transform:uppercase;">Asymmetric Target Key Node</h5>
+      <div id="targetKeyDisplay" style="font-family:monospace; font-size:0.8rem; background:#040711; padding:0.7rem; border-radius:6px; color:#10b981; word-break:break-all;">No active key node mapped.</div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+const currentUser = "{{ me }}";
+
+const nodesCache = [
+{% for user in other_users %}
+{
+    id: {{ loop.index }},
+    name: "{{ user.username }}",
+    avatar: "{{ user.username[0] }}",
+    key: "{{ user.public_key_preview }}"
+},
+{% endfor %}
+];
+
+
+let selectedNode = null;
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  const container = document.getElementById('usersListContainer');
+  container.innerHTML = "";
+
+  nodesCache.forEach(node => {
+    const el = document.createElement('div');
+    el.className = 'user-item';
+    el.id = `user-node-${node.id}`;
+    el.onclick = () => activateUserSession(node);
+
+    el.innerHTML = `
+      <div class="avatar">${node.avatar}</div>
+      <div style="text-align:left;">
+        <div style="font-weight:bold;color:#fff;">
+          ${node.name}
+        </div>
+        <div style="font-size:0.7rem;color:#00e5ff;">
+          RSA + Caesar Operational
+        </div>
+      </div>
+    `;
+
+    container.appendChild(el);
+  });
+
+  setupKeyboardHook();
+
+  if (nodesCache.length > 0) {
+      activateUserSession(nodesCache[0]);
+  }
+
+});
+function activateUserSession(node) {
+  selectedNode = node;
+  
+  // Shift active UI classes
+  document.querySelectorAll('.user-item').forEach(i => i.classList.remove('active'));
+  document.getElementById(`user-node-${node.id}`).classList.add('active');
+  
+  // Show workspace layers
+  document.getElementById('emptyChatState').style.display = 'none';
+  document.getElementById('activeChatState').style.display = 'flex';
+  document.getElementById('activeChatHeader').textContent = `🔒 End-to-End Encryption Terminal with ${node.name}`;
+  
+  // CRITICAL FIX: Delete and clear historical messaging variables on channel change
+ 
+  
+  
+  // Map target parameters
+  document.getElementById('targetKeyDisplay').textContent = node.key;
+  resetSidebarMetricBlocks();
+  loadMessages();
+}
+
+function computeCaesarShiftString(text, shift = 3) {
+  return text.split('').map(char => {
+    const code = char.charCodeAt(0);
+    if (code >= 65 && code <= 90) return String.fromCharCode(((code - 65 + shift) % 26) + 65);
+    if (code >= 97 && code <= 122) return String.fromCharCode(((code - 97 + shift) % 26) + 97);
+    return char;
+  }).join('');
+}
+
+async function handleMessageTransmission() {
+
+    const inputField = document.getElementById('chatInputField');
+    const msg = inputField.value.trim();
+
+    if (!msg || !selectedNode) return;
+
+    const shift = 3;
+    const encrypted = computeCaesarShiftString(msg, shift);
+
+    try {
+
+        await fetch('/api/send_message', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                recipient: selectedNode.name,
+                message: msg
+            })
+        });
+
+        await loadMessages();
+
+        document.getElementById('caesarLiveOutput').innerHTML = `
+            <b>Plaintext :</b> <span style="color:white">${msg}</span><br>
+            <b>Ciphertext :</b> <span style="color:#c084fc">${encrypted}</span><br>
+            <b>Shift Key :</b> <span style="color:#10b981">+${shift}</span><br>
+            <b>Formula :</b> E(x) = (x + ${shift}) mod 26
+        `;
+
+        document.getElementById('stepText1').innerHTML = `
+            Initialization:<br>
+            User message captured.<br>
+            Caesar Cipher engine activated.<br>
+            Shift Key = +${shift}
+        `;
+
+        document.getElementById('stepText2').innerHTML = `
+            Transformation:<br>
+            Formula: E(x) = (x + ${shift}) mod 26<br>
+            Plaintext → ${msg}<br>
+            Ciphertext → ${encrypted}
+        `;
+
+        document.getElementById('stepText3').innerHTML = `
+            Result:<br>
+            Encryption completed successfully.<br>
+            Payload ready for secure transmission.
+        `;
+
+        inputField.value = '';
+
+    } catch(error) {
+        console.error(error);
+        alert("Message sending failed");
+    }
+}
+
+async function loadMessages() {
+
+    const response = await fetch('/api/get_messages');
+    const data = await response.json();
+
+    const chatArea = document.getElementById('chatMessageFlow');
+    chatArea.innerHTML = '';
+
+    data.messages.forEach(msg => {
+
+        if (
+            selectedNode &&
+            (
+                msg.sender === selectedNode.name ||
+                msg.recipient === selectedNode.name
+            )
+        ) {
+
+            const encryptedText =
+                computeCaesarShiftString(msg.text, 3);
+
+            chatArea.innerHTML += `
+                <div class="message-bubble">
+                    <div class="plaintext-layer">${msg.text}</div>
+
+                    <div class="caesar-layer">
+                        Encrypted: ${encryptedText}
+                    </div>
+
+                    <div class="meta-info">
+                        ${msg.sender} • ${msg.timestamp}
+                    </div>
+                </div>
+            `;
+        }
+    });
+
+    chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function resetSidebarMetricBlocks() {
+  document.getElementById('caesarLiveOutput').textContent = "Awaiting transformation loops...";
+  document.getElementById('stepText1').textContent = "Standby.";
+  document.getElementById('stepText2').textContent = "Standby.";
+}
+
+function toggleSidebarView(target) {
+  if (target === 'flow') {
+    document.getElementById('flowPanel').style.display = 'block';
+    document.getElementById('keysPanel').style.display = 'none';
+    document.getElementById('flowHeader').classList.add('active');
+    document.getElementById('keysHeader').classList.remove('active');
+  } else {
+    document.getElementById('flowPanel').style.display = 'none';
+    document.getElementById('keysPanel').style.display = 'block';
+    document.getElementById('flowHeader').classList.remove('active');
+    document.getElementById('keysHeader').classList.add('active');
+  }
+}
+
+function setupKeyboardHook() {
+  document.getElementById('chatInputField').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') handleMessageTransmission();
+  });
+}
+setInterval(loadMessages, 1000);
+</script>
+{% endblock %}

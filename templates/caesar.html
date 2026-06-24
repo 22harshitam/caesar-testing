@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}Caesar Laboratory — SecureChat{% endblock %}
+{% block content %}
+<style>
+  .lab-container { display: grid; grid-template-columns: 1fr; gap: 1.5rem; margin-top: 1rem; }
+  .workbench-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.5rem; }
+  .card-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 1rem; display: flex; align-items: center; gap: 8px; }
+  
+  .input-group-row { display: flex; gap: 1rem; margin-bottom: 1rem; }
+  .field-box { display: flex; flex-direction: column; gap: 6px; }
+  
+  input { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 0.75rem; border-radius: 8px; font-family: var(--mono); }
+  input:focus { border-color: var(--cyan); outline: none; }
+
+  /* Summary Indicators Badge Grid */
+  .metrics-summary-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin: 1.2rem 0;
+  }
+  .metric-badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 1rem;
+    border-radius: 10px;
+    text-align: center;
+  }
+  .metric-value { font-family: var(--mono); font-size: 1.4rem; font-weight: bold; color: var(--cyan); margin-top: 4px; }
+
+  /* Alphabet Mapping Tables Grid styling */
+  .matrix-wrapper {
+    background: rgba(0,0,0,0.2); border: 1px dashed var(--border); padding: 1rem; border-radius: 10px; overflow-x: auto; margin-bottom: 1rem;
+  }
+  .matrix-line { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+  .matrix-line:last-child { margin-bottom: 0; }
+  .lbl { width: 110px; font-size: 0.75rem; font-weight: bold; color: var(--muted); text-transform: uppercase; }
+  .cell { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; background: var(--surface3); border: 1px solid var(--border); border-radius: 4px; font-family: var(--mono); font-size: 0.85rem; }
+  .cell.shift-active { color: var(--cyan); background: rgba(0,229,255,0.05); border-color: rgba(0,229,255,0.3); }
+
+  .dual-output { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .box-out { background: var(--surface2); border: 1px solid var(--border); padding: 1rem; border-radius: 8px; font-family: var(--mono); min-height: 52px; word-break: break-all; }
+
+  /* Table Search Tool Spaces */
+  .split-analysis-zone { display: grid; grid-template-columns: 1.3fr 0.7fr; gap: 1.5rem; }
+  .scroll-table { max-height: 420px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.85rem; }
+  th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: var(--surface2); color: var(--muted); position: sticky; top: 0; }
+  
+  tr.target-row { background: rgba(0, 255, 136, 0.08); color: var(--green); }
+  tr.target-row td { color: var(--green); font-weight: 600; }
+
+  /* Frequency Bars charts */
+  .bar-chart-stack { display: flex; flex-direction: column; gap: 6px; }
+  .bar-item { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
+  .bar-char { width: 14px; font-weight: bold; font-family: var(--mono); }
+  .bar-track { flex: 1; background: var(--surface2); height: 10px; border-radius: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--cyan); width: 0%; transition: width 0.3s; }
+  .bar-num { width: 42px; text-align: right; font-family: var(--mono); color: var(--muted); }
+</style>
+
+<div class="page-hdr">
+  <h1>🏛️ Caesar Cipher Cryptanalysis Hub</h1>
+  <p>Perform live statistical profiling over shifted monoalphabetic text spaces using automated tools.</p>
+</div>
+
+<div class="lab-container">
+
+  <div class="workbench-card">
+    <div class="card-title">⚙️ Interactive Matrix Mapper & Cipher Engine</div>
+    
+    <div class="input-group-row">
+      <div class="field-box" style="flex: 1;">
+        <label>Plaintext Payload Input</label>
+        <input type="text" id="targetText" value="THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG">
+      </div>
+      <div class="field-box" style="width: 130px;">
+        <label>Active Shift Key</label>
+        <input type="number" id="targetShift" value="4" min="0" max="25">
+      </div>
+    </div>
+
+    <div class="matrix-wrapper">
+      <div class="matrix-line" id="rowPlain">
+        <div class="lbl">Plain Alphabet</div>
+      </div>
+      <div class="matrix-line" id="rowCipher">
+        <div class="lbl">Shift Mapping</div>
+      </div>
+    </div>
+
+    <div class="dual-output">
+      <div>
+        <label style="color: var(--cyan); font-weight: bold;">🔒 Ciphertext Output Stream</label>
+        <div class="box-out" id="streamCipher" style="color: var(--cyan); font-weight: 600;"></div>
+      </div>
+      <div>
+        <label style="color: var(--muted); font-weight: bold;">📄 Original Plain Context Verification</label>
+        <div class="box-out" id="streamPlain"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="split-analysis-zone">
+    
+    <div class="workbench-card">
+      <div class="card-title">🔎 The Key Search Tool & Chi-Square Fit ($ \chi^2 $)</div>
+      
+      <div class="metrics-summary-bar">
+        <div class="metric-badge">
+          <label>Index of Coincidence (IC)</label>
+          <div class="metric-value" id="statIC">0.0000</div>
+        </div>
+        <div class="metric-badge">
+          <label>Identified Safe Key</label>
+          <div class="metric-value" id="statBestKey" style="color: var(--green);">Key 0</div>
+        </div>
+        <div class="metric-badge">
+          <label>Target Language Match</label>
+          <div class="metric-value" style="color: var(--purple); font-size: 1.1rem; margin-top: 8px;">English (0.066)</div>
+        </div>
+      </div>
+
+      <div class="scroll-table">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 70px;">Key</th>
+              <th>Hypothesis Text Decryption Output Space</th>
+              <th style="width: 140px; text-align: right;">Chi-Square Fitness</th>
+            </tr>
+          </thead>
+          <tbody id="bruteForceTableRows">
+            </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="workbench-card">
+      <div class="card-title">📊 Text Distribution Fingerprint</div>
+      <div class="bar-chart-stack" id="chartStackWrapper">
+        </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const textEl = document.getElementById("targetText");
+    const shiftEl = document.getElementById("targetShift");
+
+    textEl.addEventListener("input", triggerEvaluationUpdate);
+    shiftEl.addEventListener("input", triggerEvaluationUpdate);
+    
+    triggerEvaluationUpdate(); // Run initialization on layout setup
+
+    async function triggerEvaluationUpdate() {
+      const textVal = textEl.value || " ";
+      const shiftVal = parseInt(shiftEl.value) || 0;
+
+      const response = await fetch('/api/caesar_cipher', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: textVal, shift: shiftVal })
+      });
+      const data = await response.json();
+
+      // 1. Populate values and output strings
+      document.getElementById("streamCipher").textContent = data.encrypted;
+      document.getElementById("streamPlain").textContent = textVal.toUpperCase();
+      document.getElementById("statIC").textContent = data.ic_score.toFixed(4);
+
+      // 2. Map basic cipher conversion cell blocks
+      generateMappingBlocks(data.alphabet, data.shifted);
+
+      // 3. Process Brute Force space updates
+      updateKeySearchTable(data.brute_force_analysis);
+
+      // 4. Update frequency graph chart bars
+      updateFrequencyChart(data.frequencies);
+    }
+
+    function generateMappingBlocks(alpha, shifted) {
+      const plainRow = document.getElementById("rowPlain");
+      const cipherRow = document.getElementById("rowCipher");
+
+      plainRow.innerHTML = '<div class="lbl">Plaintext:</div>';
+      cipherRow.innerHTML = '<div class="lbl">Cipher Map:</div>';
+
+      alpha.forEach(l => {
+        const c = document.createElement("div"); c.className = "cell"; c.textContent = l;
+        plainRow.appendChild(c);
+      });
+      shifted.forEach(l => {
+        const c = document.createElement("div"); c.className = "cell shift-active"; c.textContent = l;
+        cipherRow.appendChild(c);
+      });
+    }
+
+    function updateKeySearchTable(matrixArray) {
+      const tbody = document.getElementById("bruteForceTableRows");
+      tbody.innerHTML = "";
+
+      // Find best match (lowest Chi-Square value)
+      let values = matrixArray.map(m => m.chi_score);
+      let minimumValue = Math.min(...values);
+      let designatedBestMatchKey = 0;
+
+      matrixArray.forEach(row => {
+        const tr = document.createElement("tr");
+        if (row.chi_score === minimumValue && minimumValue < 1000) {
+          tr.className = "target-row";
+          designatedBestMatchKey = row.key;
+        }
+        tr.innerHTML = `
+          <td><strong>Key ${row.key}</strong></td>
+          <td><span style="font-size: 0.85rem; font-weight: 500;">${escapeString(row.decrypted_preview)}</span></td>
+          <td style="text-align: right; font-weight: bold;">${row.chi_score.toFixed(2)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById("statBestKey").textContent = "Key " + designatedBestMatchKey;
+    }
+
+    function updateFrequencyChart(freqs) {
+      const wrapper = document.getElementById("chartStackWrapper");
+      wrapper.innerHTML = "";
+      let highestCeiling = Math.max(...freqs.map(f => f.percentage)) || 1;
+
+      freqs.forEach(f => {
+        const scalingPercentage = (f.percentage / highestCeiling) * 100;
+        const item = document.createElement("div");
+        item.className = "bar-item";
+        item.innerHTML = `
+          <div class="bar-char">${f.letter}</div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width: ${scalingPercentage}%; background: ${f.count > 0 ? 'var(--cyan)' : 'var(--surface3)'};"></div>
+          </div>
+          <div class="bar-num">${f.percentage}%</div>
+        `;
+        wrapper.appendChild(item);
+      });
+    }
+
+    function escapeString(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+  });
+</script>
+{% endblock %}
